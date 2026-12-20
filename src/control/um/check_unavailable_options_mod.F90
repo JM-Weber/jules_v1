@@ -167,10 +167,19 @@ IF ( l_gleaf_fix ) THEN
   CALL jules_print(RoutineName, jules_message, level = PrNorm)
 END IF
 
+!IF ( l_o3_damage ) THEN
+!  error_sum = error_sum + 1
+!  WRITE(jules_message,'(I0,A,L1)') error_sum,                                  &
+!     ": Ozone damage for vegetation is only available to standalone. " //      &
+!     "l_o3_damage = ", l_o3_damage
+!  CALL jules_print(RoutineName, jules_message, level = PrNorm)
+!END IF
+
 IF ( l_o3_damage ) THEN
-  error_sum = error_sum + 1
-  WRITE(jules_message,'(I0,A,L1)') error_sum,                                  &
-     ": Ozone damage for vegetation is only available to standalone. " //      &
+  ! JMW: allowed in UM builds; o3_gb is filled from UKCA level-1 O3 in
+  ! atmos_physics2. Without UKCA, o3_gb stays 0 and no damage is applied.
+  WRITE(jules_message,'(A,L1)')                                                &
+     "Ozone damage for vegetation enabled in UM build (requires UKCA). " //    &
      "l_o3_damage = ", l_o3_damage
   CALL jules_print(RoutineName, jules_message, level = PrNorm)
 END IF
