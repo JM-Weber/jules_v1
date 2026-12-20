@@ -224,6 +224,21 @@ LOGICAL ::                                                                     &
 DATA l_vegdrag_surft / nsurft_max * .FALSE. /
 DATA l_vegdrag_pft / npft_max * .FALSE. /
 
+!-----------------------------------------------------------------------------
+! Tree-only fraction (JMW development)
+! Part of the natural (non-agricultural) area of each gridbox is reserved for
+! tree PFTs. Trees colonise it through normal TRIFFID competition; non-tree
+! natural PFTs are excluded from it. Only used with l_trif_crop = T.
+!-----------------------------------------------------------------------------
+LOGICAL :: l_tree_only = .FALSE.
+    ! Switch to enable the tree-only fraction.
+LOGICAL :: l_tree_only_pft(npft_max)
+    ! T for PFTs that are trees and may occupy the tree-only area.
+DATA l_tree_only_pft / npft_max * .FALSE. /
+REAL(KIND=real_jlslsm) :: frac_tree_only_const = 0.0
+    ! Gridbox fraction reserved for trees, applied uniformly to all land
+    ! points. Limited at run time to the available natural area.
+
 INTEGER ::                                                                     &
   can_model = 4,                                                               &
       ! Switch for thermal vegetation
@@ -345,6 +360,7 @@ NAMELIST  / jules_vegetation/                                                  &
     frac_min, frac_seed, pow, l_landuse, l_leaf_n_resp_fix, l_stem_resp_fix,   &
     l_nitrogen, l_vegcan_soilfx, l_trif_crop, l_trif_fire,                     &
     l_inferno, ignition_method, l_vegdrag_pft, l_rsl_scalar,                   &
+    l_tree_only, l_tree_only_pft, frac_tree_only_const,                        &
     cd_leaf, c1_usuh, c2_usuh, c3_usuh, dsj_coef, dsv_coef, jv25_coef,         &
     act_j_coef, act_v_coef,                                                    &
     n_alloc_jmax, n_alloc_vcmax, n_day_photo_acclim,                           &
@@ -735,6 +751,25 @@ IF ( l_ag_expand .AND. ( .NOT. (l_trif_crop .AND. l_landuse) ) ) THEN
                'ag_expand requires l_trif_crop and l_landuse')
 END IF
 
+! Check tree-only fraction options are sensible
+IF ( l_tree_only ) THEN
+  IF ( .NOT. (l_veg_compete .AND. l_trif_crop) ) THEN
+    errcode = 101
+    CALL ereport("check_jules_vegetation", errcode,                            &
+                 'l_tree_only requires l_veg_compete and l_trif_crop')
+  END IF
+  IF ( frac_tree_only_const < 0.0 .OR. frac_tree_only_const > 1.0 ) THEN
+    errcode = 101
+    CALL ereport("check_jules_vegetation", errcode,                            &
+                 'frac_tree_only_const must be between 0 and 1')
+  END IF
+  IF ( .NOT. ANY(l_tree_only_pft(1:npft)) ) THEN
+    errcode = 101
+    CALL ereport("check_jules_vegetation", errcode,                            &
+                 'l_tree_only is on but no PFT has l_tree_only_pft = T')
+  END IF
+END IF
+
 
 IF (l_veg_compete .AND. ( .NOT. l_ht_compete ) .AND. ( nnpft /= 5 )) THEN
   errcode = 101
@@ -978,6 +1013,17 @@ CALL jules_print('jules_vegetation_mod',lineBuffer)
 WRITE(lineBuffer,*)' l_red = ',l_red
 CALL jules_print('jules_vegetation_mod',lineBuffer)
 
+WRITE(lineBuffer,*)' l_tree_only = ',l_tree_only
+CALL jules_print('jules_vegetation_mod',lineBuffer)
+
+IF ( l_tree_only ) THEN
+  WRITE(lineBuffer,*)' l_tree_only_pft = ',l_tree_only_pft(1:npft)
+  CALL jules_print('jules_vegetation_mod',lineBuffer)
+
+  WRITE(lineBuffer,*)' frac_tree_only_const = ',frac_tree_only_const
+  CALL jules_print('jules_vegetation_mod',lineBuffer)
+END IF
+
 CALL jules_print('jules_vegetation_mod',                                       &
     '- - - - - - end of namelist - - - - - -')
 
@@ -1019,8 +1065,8 @@ CHARACTER(LEN=errormessagelength) :: iomessage
 ! set number of each type of variable in my_namelist type
 INTEGER, PARAMETER :: no_of_types = 3
 INTEGER, PARAMETER :: n_int = 11
-INTEGER, PARAMETER :: n_real = 11 + (n_photo_coef * 5)
-INTEGER, PARAMETER :: n_log = 29 + npft_max
+INTEGER, PARAMETER :: n_real = 12 + (n_photo_coef * 5)
+INTEGER, PARAMETER :: n_log = 30 + (2 * npft_max)
 
 TYPE :: my_namelist
   SEQUENCE
@@ -1051,6 +1097,7 @@ TYPE :: my_namelist
   REAL(KIND=real_jlslsm) :: n_alloc_vcmax
   REAL(KIND=real_jlslsm) :: n_day_photo_acclim
   REAL(KIND=real_jlslsm) :: stanton_leaf
+  REAL(KIND=real_jlslsm) :: frac_tree_only_const
   LOGICAL :: l_nrun_mid_trif
   LOGICAL :: l_trif_init_accum
   LOGICAL :: l_phenol
@@ -1081,6 +1128,8 @@ TYPE :: my_namelist
   LOGICAL :: l_limit_canhc
   LOGICAL :: l_sugar
   LOGICAL :: l_red
+  LOGICAL :: l_tree_only
+  LOGICAL :: l_tree_only_pft(npft_max)
 END TYPE my_namelist
 
 TYPE (my_namelist) :: my_nml
@@ -1125,6 +1174,7 @@ IF (mype == 0) THEN
   my_nml % n_alloc_vcmax   = n_alloc_vcmax
   my_nml % n_day_photo_acclim = n_day_photo_acclim
   my_nml % stanton_leaf    = stanton_leaf
+  my_nml % frac_tree_only_const = frac_tree_only_const
   my_nml % l_nrun_mid_trif = l_nrun_mid_trif
   my_nml % l_trif_init_accum   = l_trif_init_accum
   my_nml % l_phenol        = l_phenol
@@ -1155,6 +1205,8 @@ IF (mype == 0) THEN
   my_nml % l_limit_canhc   = l_limit_canhc
   my_nml % l_sugar         = l_sugar
   my_nml % l_red           = l_red
+  my_nml % l_tree_only     = l_tree_only
+  my_nml % l_tree_only_pft = l_tree_only_pft
 END IF
 
 CALL mpl_bcast(my_nml,1,mpl_nml_type,0,my_comm,icode)
@@ -1188,6 +1240,7 @@ IF (mype /= 0) THEN
   n_alloc_vcmax   = my_nml % n_alloc_vcmax
   n_day_photo_acclim = my_nml % n_day_photo_acclim
   stanton_leaf    = my_nml % stanton_leaf
+  frac_tree_only_const = my_nml % frac_tree_only_const
   l_nrun_mid_trif = my_nml % l_nrun_mid_trif
   l_trif_init_accum = my_nml % l_trif_init_accum
   l_phenol        = my_nml % l_phenol
@@ -1218,6 +1271,8 @@ IF (mype /= 0) THEN
   l_limit_canhc   = my_nml % l_limit_canhc
   l_sugar         = my_nml % l_sugar
   l_red           = my_nml % l_red
+  l_tree_only     = my_nml % l_tree_only
+  l_tree_only_pft = my_nml % l_tree_only_pft
 END IF
 
 CALL mpl_type_free(mpl_nml_type,icode)

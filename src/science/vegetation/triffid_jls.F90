@@ -142,7 +142,8 @@ USE jules_vegetation_mod, ONLY: l_veg_compete, l_ht_compete,                   &
                                 l_trait_phys, l_trif_eq, l_landuse,            &
                                 can_rad_mod, l_nitrogen,                       &
                                 l_trif_crop, frac_min, triffid_period,         &
-                                l_trif_biocrop
+                                l_trif_biocrop, l_tree_only,                   &
+                                frac_tree_only_const
 
 USE parkind1, ONLY: jprb, jpim
 
@@ -492,6 +493,8 @@ REAL(KIND=real_jlslsm) ::                                                      &
     ! Matrix to mask out frozen layers (inaccessible to plants).
   ftemp(land_pts,dim_cslayer),                                                 &
     ! Temperature dependence of decay
+  frac_tree_only(land_pts),                                                    &
+    ! Gridbox fraction reserved for tree PFTs (if l_tree_only=T).
   subset_space(land_pts),                                                      &
     ! Used if l_trif_crop=.T.
     ! For the natural vegetation type this is the area where vegetation is
@@ -905,6 +908,13 @@ IF ( l_veg_compete ) THEN
     dfrac(:,:)        = 0.0
     dfrac_na(:,:)     = 0.0
     dfrac_nofire(:,:) = 0.0
+    ! Tree-only fraction. Uniform value from the namelist for now; to be
+    ! replaced by a field (e.g. from an ancillary) in a later version.
+    IF ( l_tree_only ) THEN
+      frac_tree_only(:) = frac_tree_only_const
+    ELSE
+      frac_tree_only(:) = 0.0
+    END IF
     ! Loop over vegetation types: natural, crop, pasture, biocrop
     DO k = 1,veg_types
       crop_lotka = k - 1
@@ -941,7 +951,8 @@ IF ( l_veg_compete ) THEN
                                 trif_index, r_gamma,                           &
                                 c_veg, subset_space, subset_space_prev,        &
                                 ht, pc_s_pft, frac, dfrac, frac_na, dfrac_na,  &
-                                frac_nofire, dfrac_nofire, g_burn_pft)
+                                frac_nofire, dfrac_nofire, g_burn_pft,         &
+                                frac_tree_only)
 
       END IF
     END DO  !  veg types

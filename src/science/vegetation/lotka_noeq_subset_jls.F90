@@ -25,14 +25,15 @@ SUBROUTINE lotka_noeq_subset (land_pts, trif_pts, nsub, crop_lotka,            &
                               trif_index, r_gamma,                             &
                               c_veg, frac_agric, frac_agr_prev, ht, pc_s,      &
                               frac, dfrac, frac_na, dfrac_na, frac_nofire,     &
-                              dfrac_nofire, g_burn_pft)
+                              dfrac_nofire, g_burn_pft, frac_tree_only)
 
 USE jules_surface_types_mod, ONLY:                                             &
   ! imported scalars
   npft, nnpft, ntype, soil
 
 USE trif, ONLY: crop, g_area, ag_expand
-USE jules_vegetation_mod, ONLY: frac_min, frac_seed, l_ag_expand
+USE jules_vegetation_mod, ONLY: frac_min, frac_seed, l_ag_expand,            &
+                                l_tree_only, l_tree_only_pft
 
 USE parkind1, ONLY: jprb, jpim
 USE yomhook, ONLY: lhook, dr_hook
@@ -98,6 +99,10 @@ REAL(KIND=real_jlslsm), INTENT(IN OUT) ::                                      &
 !New arguments replacing USE statements
 REAL(KIND=real_jlslsm), INTENT(IN) :: g_burn_pft(land_pts,npft)
 
+REAL(KIND=real_jlslsm), INTENT(IN) :: frac_tree_only(land_pts)
+    ! Gridbox fraction reserved for tree PFTs (only used when l_tree_only=T
+    ! and crop_lotka=0).
+
 !-----------------------------------------------------------------------------
 ! Local integer variables.
 !-----------------------------------------------------------------------------
@@ -133,8 +138,19 @@ REAL(KIND=real_jlslsm) ::                                                      &
     ! Total space in the grid cell.
   temp_ht(nsub),                                                               &
     ! Store height for assigning dominance (m).
-  g_dist(land_pts,npft)
+  g_dist(land_pts,npft),                                                       &
     ! Area disturbance.
+  ft_unocc(land_pts),                                                          &
+    ! Part of the tree-only area not currently covered by trees. Not
+    ! available to non-tree PFTs.
+  smax
+    ! Upper limit on the fraction of the PFT being updated.
+
+LOGICAL ::                                                                     &
+  l_tree_subset,                                                               &
+    ! T if the tree-only fraction applies in this call.
+  is_tree(nsub)
+    ! T for subset PFTs that may occupy the tree-only area.
 
 ! Dr Hook variables
 INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
@@ -158,6 +174,15 @@ DO n = 1,npft
     m = m + 1
   END IF
 END DO
+
+!-----------------------------------------------------------------------------
+! Tree-only fraction: only applies to the natural vegetation subset.
+!-----------------------------------------------------------------------------
+l_tree_subset = l_tree_only .AND. ( crop_lotka == 0 )
+DO n = 1,nsub
+  is_tree(n) = l_tree_subset .AND. l_tree_only_pft(pft_idx(n))
+END DO
+ft_unocc(:) = 0.0
 
 !-----------------------------------------------------------------------------
 ! Count PFTs being expanded (if l_ag_expand)
@@ -279,6 +304,8 @@ DO n = 1,nsub
   END DO
 END DO
 
+IF ( l_tree_subset ) CALL tree_only_space(frac, frac_agric)
+
 !-----------------------------------------------------------------------------
 ! We are removing the implicit timestepping approach to equilibrium.
 ! Divide the update equation by FRAC to eliminate the (unstable)
@@ -311,16 +338,20 @@ DO t = 1,trif_pts
                  / (r_gamma / fracn)
     frac(l,o)  = frac(l,o) + dfrac(l,o)
 
+    ! Non-tree PFTs cannot use the unoccupied tree-only area.
+    smax = spacemax(l)
+    IF ( l_tree_subset .AND. ( .NOT. is_tree(n) ) ) smax = smax - ft_unocc(l)
+
     IF (frac(l,o) <  frac_min) THEN
       dfrac(l,o) = dfrac(l,o) + (frac_min - frac(l,o))
       frac(l,o)  = frac_min
-    ELSE IF (frac(l,o) >  (spacemax(l))) THEN
-      IF ((spacemax(l)) <  frac_min ) THEN
+    ELSE IF (frac(l,o) >  smax) THEN
+      IF (smax <  frac_min ) THEN
         frac(l,o)  = frac_min
         dfrac(l,o) = frac(l,o) - fracn
       ELSE
-        dfrac(l,o) = dfrac(l,o) + spacemax(l) - frac(l,o)
-        frac(l,o)  = spacemax(l)
+        dfrac(l,o) = dfrac(l,o) + smax - frac(l,o)
+        frac(l,o)  = smax
       END IF
     END IF
 
@@ -379,6 +410,8 @@ DO n = 1,nsub
     END DO
   END DO
 END DO
+
+IF ( l_tree_subset ) CALL tree_only_space(frac_na, frac_agr_prev)
 
 !SECOND CALL TO COMPETE TO ACCOUNT FOR CHANGES FROM LU
 !-----------------------------------------------------------------------------
@@ -450,16 +483,20 @@ DO t = 1,trif_pts
 
     frac_na(l,o)  = frac_na(l,o) + dfrac_na(l,o)
 
+    ! Non-tree PFTs cannot use the unoccupied tree-only area.
+    smax = spacemax(l)
+    IF ( l_tree_subset .AND. ( .NOT. is_tree(n) ) ) smax = smax - ft_unocc(l)
+
     IF (frac_na(l,o) < frac_min) THEN
       dfrac_na(l,o) = dfrac_na(l,o) + (frac_min - frac_na(l,o))
       frac_na(l,o)  = frac_min
-    ELSE IF (frac_na(l,o) > (spacemax(l))) THEN
-      IF ( spacemax(l) <  frac_min ) THEN
+    ELSE IF (frac_na(l,o) > smax) THEN
+      IF ( smax <  frac_min ) THEN
         frac_na(l,o)  = frac_min
         dfrac_na(l,o) = frac_na(l,o) - fracn
       ELSE
-        dfrac_na(l,o) = dfrac_na(l,o) + spacemax(l) - frac_na(l,o)
-        frac_na(l,o)  = spacemax(l)
+        dfrac_na(l,o) = dfrac_na(l,o) + smax - frac_na(l,o)
+        frac_na(l,o)  = smax
       END IF
     END IF
 
@@ -509,6 +546,8 @@ DO n = 1,nsub
   END DO
 END DO
 
+IF ( l_tree_subset ) CALL tree_only_space(frac_nofire, frac_agric)
+
 !-----------------------------------------------------------------------------
 ! We are removing the implicit timestepping approach to equilibrium.
 ! Divide the update equation by FRAC to eliminate the (unstable)
@@ -542,16 +581,20 @@ DO t = 1,trif_pts
                      / (r_gamma / fracn)
     frac_nofire(l,o)  = frac_nofire(l,o) + dfrac_nofire(l,o)
 
+    ! Non-tree PFTs cannot use the unoccupied tree-only area.
+    smax = spacemax(l)
+    IF ( l_tree_subset .AND. ( .NOT. is_tree(n) ) ) smax = smax - ft_unocc(l)
+
     IF (frac_nofire(l,o) < frac_min) THEN
       dfrac_nofire(l,o) = dfrac_nofire(l,o) + (frac_min - frac_nofire(l,o))
       frac_nofire(l,o)  = frac_min
-    ELSE IF (frac_nofire(l,o) > (spacemax(l))) THEN
-      IF ( spacemax(l) <  frac_min ) THEN
+    ELSE IF (frac_nofire(l,o) > smax) THEN
+      IF ( smax <  frac_min ) THEN
         frac_nofire(l,o)  = frac_min
         dfrac_nofire(l,o) = frac_nofire(l,o) - fracn
       ELSE
-        dfrac_nofire(l,o) = dfrac_nofire(l,o) + spacemax(l) - frac_nofire(l,o)
-        frac_nofire(l,o)  = spacemax(l)
+        dfrac_nofire(l,o) = dfrac_nofire(l,o) + smax - frac_nofire(l,o)
+        frac_nofire(l,o)  = smax
       END IF
     END IF
 
@@ -578,6 +621,62 @@ END DO
 IF (lhook) CALL dr_hook(ModuleName//':'//RoutineName,zhook_out,zhook_handle)
 
 RETURN
+
+CONTAINS
+
+!-----------------------------------------------------------------------------
+! Remove the tree-only area from the space available to non-tree PFTs.
+!
+! Trees are assumed to fill the tree-only area before the rest of the
+! natural area, so the share of each tree PFT lying inside it is
+! MIN(T, Ft) / T, where T is the total tree fraction. That share does not
+! compete with non-tree PFTs, so its contribution to their space is added back.
+! The tree-only area is limited to the natural area available in the gridbox.
+! Also sets ft_unocc, the tree-only area not yet covered by trees.
+!-----------------------------------------------------------------------------
+SUBROUTINE tree_only_space(fr, reserved)
+
+REAL(KIND=real_jlslsm), INTENT(IN) :: fr(land_pts,ntype)
+    ! Fractions used to calculate the space in this pass.
+REAL(KIND=real_jlslsm), INTENT(IN) :: reserved(land_pts)
+    ! Area reserved for agriculture in this pass.
+
+REAL(KIND=real_jlslsm) :: ft_eff, tree_tot, share
+INTEGER :: tt, ll, nn, mm
+
+DO tt = 1,trif_pts
+  ll = trif_index(tt)
+
+  ft_eff = MAX( 0.0,                                                           &
+                MIN( frac_tree_only(ll), 1.0 - nosoil(ll) - reserved(ll) ) )
+
+  tree_tot = 0.0
+  DO mm = 1,nsub
+    IF ( is_tree(mm) ) tree_tot = tree_tot + fr(ll,pft_idx(mm))
+  END DO
+
+  IF ( tree_tot > 0.0 ) THEN
+    share = MIN(tree_tot, ft_eff) / tree_tot
+  ELSE
+    share = 0.0
+  END IF
+
+  ft_unocc(ll) = ft_eff - MIN(tree_tot, ft_eff)
+
+  DO nn = 1,nsub
+    IF ( is_tree(nn) ) CYCLE
+    space(ll,nn) = space(ll,nn) - ft_eff
+    DO mm = 1,nsub
+      IF ( is_tree(mm) ) THEN
+        space(ll,nn) = space(ll,nn)                                            &
+                       + com(ll,nn,mm) * fr(ll,pft_idx(mm)) * share
+      END IF
+    END DO
+  END DO
+END DO
+
+END SUBROUTINE tree_only_space
+
 END SUBROUTINE lotka_noeq_subset
 
 END MODULE lotka_noeq_subset_mod
