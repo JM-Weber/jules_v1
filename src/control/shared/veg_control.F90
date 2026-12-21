@@ -34,7 +34,8 @@ SUBROUTINE veg_control(                                                        &
   ! prognostics (IN)
   wood_prod_fast_gb, wood_prod_med_gb,                                         &
   wood_prod_slow_gb, frac_agr_prev_gb,                                         &
-  frac_past_prev_gb, frac_biocrop_prev_gb, n_inorg_gb, n_inorg_soilt_lyrs,     &
+  frac_past_prev_gb, frac_biocrop_prev_gb, frac_tree_only_prev_gb,            &
+  n_inorg_gb, n_inorg_soilt_lyrs,                                              &
   n_inorg_avail_pft, ns_pool_gb,                                               &
   triffid_co2_gb, t_soil_soilt_acc, years_since_harvest,                       &
   ! p_s_parms (IN)
@@ -184,6 +185,7 @@ REAL(KIND=real_jlslsm), INTENT(IN OUT) :: wood_prod_slow_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_agr_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_past_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_biocrop_prev_gb(land_pts)
+REAL(KIND=real_jlslsm), INTENT(IN OUT) :: frac_tree_only_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: n_inorg_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(IN OUT) ::                                      &
           n_inorg_soilt_lyrs(land_pts,nsoilt,dim_cslayer)
@@ -346,6 +348,7 @@ IF ((phenol_call == 0) .OR. (triffid_call == 0)) THEN
                wood_prod_fast_gb, wood_prod_med_gb,                            &
                wood_prod_slow_gb, frac_agr_prev_gb,                            &
                frac_past_prev_gb, frac_biocrop_prev_gb,                        &
+               trif_vars%frac_tree_only_gb, frac_tree_only_prev_gb,            &
                n_inorg_gb, n_inorg_soilt_lyrs,                                 &
                n_inorg_avail_pft, ns_pool_gb,                                  &
                triffid_co2_gb, t_soil_soilt_acc, years_since_harvest,          &
@@ -432,6 +435,7 @@ IF ( triffid_call == 0 ) THEN
             wood_prod_fast_gb, wood_prod_med_gb,                               &
             wood_prod_slow_gb, frac_agr_prev_gb,                               &
             frac_past_prev_gb, frac_biocrop_prev_gb,                           &
+            trif_vars%frac_tree_only_gb, frac_tree_only_prev_gb,               &
             n_inorg_gb, n_inorg_soilt_lyrs,                                    &
             n_inorg_avail_pft, ns_pool_gb,                                     &
             triffid_co2_gb, t_soil_soilt_acc, years_since_harvest,             &

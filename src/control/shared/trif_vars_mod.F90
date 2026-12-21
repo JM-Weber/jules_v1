@@ -403,6 +403,8 @@ TYPE :: trif_vars_data_type
                         ! Day of year in which periodic harvest occurs
   REAL(KIND=real_jlslsm), ALLOCATABLE :: frac_biocrop_gb(:)
                         ! Fraction of biocrop.
+  REAL(KIND=real_jlslsm), ALLOCATABLE :: frac_tree_only_gb(:)
+                        ! Fraction reserved for tree PFTs (l_tree_only).
 
 
 END TYPE trif_vars_data_type
@@ -559,6 +561,7 @@ TYPE :: trif_vars_type
   REAL(KIND=real_jlslsm), POINTER :: harvest_biocrop_n_gb(:)
   INTEGER, POINTER :: harvest_doy(:,:)
   REAL(KIND=real_jlslsm), POINTER :: frac_biocrop_gb(:)
+  REAL(KIND=real_jlslsm), POINTER :: frac_tree_only_gb(:)
 
 
 END TYPE trif_vars_type
@@ -612,6 +615,7 @@ ALLOCATE(trif_vars_data%apar_diag_gb(land_pts))
 ALLOCATE(trif_vars_data%fao_et0(land_pts))
 ALLOCATE(trif_vars_data%frac_past_gb(land_pts))
 ALLOCATE(trif_vars_data%frac_biocrop_gb(land_pts))
+ALLOCATE(trif_vars_data%frac_tree_only_gb(land_pts))
 
 trif_vars_data%resp_l_pft(:,:)     = 0.0
 trif_vars_data%resp_r_pft(:,:)     = 0.0
@@ -626,6 +630,7 @@ trif_vars_data%apar_diag_gb(:)     = 0.0
 trif_vars_data%fao_et0(:)          = 0.0
 trif_vars_data%frac_past_gb(:)     = 0.0
 trif_vars_data%frac_biocrop_gb(:)  = 0.0
+trif_vars_data%frac_tree_only_gb(:) = 0.0
 
 IF ( l_triffid .OR. l_phenol ) THEN
   land_pts_dim = land_pts
@@ -927,6 +932,7 @@ DEALLOCATE(trif_vars_data%apar_diag_gb)
 DEALLOCATE(trif_vars_data%fao_et0)
 DEALLOCATE(trif_vars_data%frac_past_gb)
 DEALLOCATE(trif_vars_data%frac_biocrop_gb)
+DEALLOCATE(trif_vars_data%frac_tree_only_gb)
 
 DEALLOCATE(trif_vars_data%wp_fast_in_gb)
 DEALLOCATE(trif_vars_data%wp_med_in_gb)
@@ -1094,6 +1100,7 @@ trif_vars%apar_diag_gb => trif_vars_data%apar_diag_gb
 trif_vars%fao_et0 => trif_vars_data%fao_et0
 trif_vars%frac_past_gb => trif_vars_data%frac_past_gb
 trif_vars%frac_biocrop_gb => trif_vars_data%frac_biocrop_gb
+trif_vars%frac_tree_only_gb => trif_vars_data%frac_tree_only_gb
 
 trif_vars%wp_fast_in_gb => trif_vars_data%wp_fast_in_gb
 trif_vars%wp_med_in_gb => trif_vars_data%wp_med_in_gb
@@ -1259,6 +1266,7 @@ NULLIFY(trif_vars%apar_diag_gb)
 NULLIFY(trif_vars%fao_et0)
 NULLIFY(trif_vars%frac_past_gb)
 NULLIFY(trif_vars%frac_biocrop_gb)
+NULLIFY(trif_vars%frac_tree_only_gb)
 
 NULLIFY(trif_vars%wp_fast_in_gb)
 NULLIFY(trif_vars%wp_med_in_gb)

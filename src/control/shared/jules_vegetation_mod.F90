@@ -235,9 +235,11 @@ LOGICAL :: l_tree_only = .FALSE.
 LOGICAL :: l_tree_only_pft(npft_max)
     ! T for PFTs that are trees and may occupy the tree-only area.
 DATA l_tree_only_pft / npft_max * .FALSE. /
-REAL(KIND=real_jlslsm) :: frac_tree_only_const = 0.0
-    ! Gridbox fraction reserved for trees, applied uniformly to all land
-    ! points. Limited at run time to the available natural area.
+REAL(KIND=real_jlslsm) :: frac_tree_only_const = -1.0
+    ! If >= 0, a uniform gridbox fraction reserved for trees that overrides
+    ! the input field (frac_tree_only, e.g. from an ancillary). Negative
+    ! (default) means use the input field. Limited at run time to the
+    ! available natural area.
 
 INTEGER ::                                                                     &
   can_model = 4,                                                               &
@@ -758,10 +760,10 @@ IF ( l_tree_only ) THEN
     CALL ereport("check_jules_vegetation", errcode,                            &
                  'l_tree_only requires l_veg_compete and l_trif_crop')
   END IF
-  IF ( frac_tree_only_const < 0.0 .OR. frac_tree_only_const > 1.0 ) THEN
+  IF ( frac_tree_only_const > 1.0 ) THEN
     errcode = 101
     CALL ereport("check_jules_vegetation", errcode,                            &
-                 'frac_tree_only_const must be between 0 and 1')
+                 'frac_tree_only_const must be <= 1 (negative = use input)')
   END IF
   IF ( .NOT. ANY(l_tree_only_pft(1:npft)) ) THEN
     errcode = 101

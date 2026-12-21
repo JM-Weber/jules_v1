@@ -8341,6 +8341,32 @@ DATA metadata(644) / var_metadata(                                             &
     "1"                                                                        &
   ) /
 !-----------------------------------------------------------------------------
+! Metadata for frac_tree_only
+!-----------------------------------------------------------------------------
+DATA metadata(724) / var_metadata(                                             &
+! String identifier
+    'frac_tree_only',                                                          &
+! Variable type
+    var_type_surface,                                                          &
+! Long name
+    "Fraction of gridcell reserved for tree PFTs",                             &
+! Units
+    "1"                                                                        &
+  ) /
+!-----------------------------------------------------------------------------
+! Metadata for frac_tree_only_prev
+!-----------------------------------------------------------------------------
+DATA metadata(725) / var_metadata(                                             &
+! String identifier
+    'frac_tree_only_prev',                                                     &
+! Variable type
+    var_type_surface,                                                          &
+! Long name
+    "Fraction of gridcell reserved for tree PFTs (at previous TRIFFID call)",  &
+! Units
+    "1"                                                                        &
+  ) /
+!-----------------------------------------------------------------------------
 ! Metadata for harvest_biocrop
 !-----------------------------------------------------------------------------
 DATA metadata(645) / var_metadata(                                             &

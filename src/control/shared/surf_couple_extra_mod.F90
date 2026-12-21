@@ -1143,6 +1143,7 @@ CASE ( jules )
           progs%wood_prod_fast_gb, progs%wood_prod_med_gb,                     &
           progs%wood_prod_slow_gb, progs%frac_agr_prev_gb,                     &
           progs%frac_past_prev_gb, progs%frac_biocrop_prev_gb,                 &
+          progs%frac_tree_only_prev_gb,                                        &
           progs%n_inorg_gb, progs%n_inorg_soilt_lyrs,                          &
           progs%n_inorg_avail_pft, progs%ns_pool_gb,                           &
           progs%triffid_co2_gb, progs%t_soil_soilt_acc,                        &

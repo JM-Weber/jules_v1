@@ -34,7 +34,8 @@ SUBROUTINE veg2(                                                               &
                ! prognostics (IN)
                wood_prod_fast_gb, wood_prod_med_gb,                            &
                wood_prod_slow_gb, frac_agr_prev_gb,                            &
-               frac_past_prev_gb, frac_biocrop_prev_gb,  n_inorg_gb,           &
+               frac_past_prev_gb, frac_biocrop_prev_gb,                        &
+               frac_tree_only_gb, frac_tree_only_prev_gb, n_inorg_gb,          &
                n_inorg_soilt_lyrs, n_inorg_avail_pft, ns_pool_gb,              &
                triffid_co2_gb, t_soil_soilt_acc, years_since_harvest,          &
                !p_s_parms
@@ -67,7 +68,8 @@ USE jules_surface_types_mod, ONLY: npft, nnpft, ncpft, ntype
 
 USE jules_vegetation_mod, ONLY: frac_min, l_crop,                              &
                                 l_trif_crop, can_model,                        &
-                                l_inferno, l_trif_fire
+                                l_inferno, l_trif_fire,                        &
+                                l_tree_only, frac_tree_only_const
 
 USE veg_param, ONLY: litc_norm, agric
 
@@ -244,6 +246,10 @@ REAL(KIND=real_jlslsm), INTENT(IN OUT) :: wood_prod_slow_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_agr_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_past_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_biocrop_prev_gb(land_pts)
+REAL(KIND=real_jlslsm), INTENT(IN) :: frac_tree_only_gb(land_pts)
+    ! Tree-only fraction from input (e.g. UM ancillary).
+REAL(KIND=real_jlslsm), INTENT(IN OUT) :: frac_tree_only_prev_gb(land_pts)
+    ! Tree-only fraction at previous TRIFFID call.
 REAL(KIND=real_jlslsm), INTENT(OUT) :: n_inorg_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(IN OUT) ::                                      &
           n_inorg_soilt_lyrs(land_pts,nsoilt,dim_cslayer)
@@ -332,6 +338,8 @@ REAL(KIND=real_jlslsm) ::                                                      &
     ! Fraction of pasture as seen by TRIFFID.
   frac_biocrop(land_pts),                                                      &
     ! Fraction of biocrop as seen by TRIFFID.
+  frac_tree_only(land_pts),                                                    &
+    ! Tree-only fraction as seen by TRIFFID.
   frac_old(land_pts,ntype),                                                    &
     ! Fractions of surface types before the call to TRIFFID.
   g_leaf_dr(land_pts,npft),                                                    &
@@ -427,6 +435,7 @@ DO l = 1,land_pts
   frac_agric(l) = 0.0
   frac_past(l)  = 0.0
   frac_biocrop(l) = 0.0
+  frac_tree_only(l) = 0.0
 END DO
 
 IF ( soil_bgc_model == soil_model_4pool ) THEN
@@ -618,6 +627,24 @@ IF (l_triffid .AND.                                                            &
   END IF
 
   !---------------------------------------------------------------------------
+  ! Tree-only fraction: a namelist value >= 0 overrides the input field.
+  ! Limited to the natural area left after crop, pasture and biocrop.
+  !---------------------------------------------------------------------------
+  IF ( l_tree_only ) THEN
+    DO l = 1,land_pts
+      IF ( frac_tree_only_const >= 0.0 ) THEN
+        frac_tree_only(l) = frac_tree_only_const
+      ELSE
+        frac_tree_only(l) = frac_tree_only_gb(l)
+      END IF
+      frac_tree_only(l) = MIN(frac_tree_only(l),                               &
+                              frac_vs(l) - (REAL(nnpft+1) * frac_min)          &
+                              - frac_agric(l) - frac_past(l) - frac_biocrop(l))
+      frac_tree_only(l) = MAX(frac_tree_only(l),0.0)
+    END DO
+  END IF
+
+  !---------------------------------------------------------------------------
   ! Take copies of TRIFFID input variables for output as diagnostics.
   !---------------------------------------------------------------------------
   DO n = 1,nnpft
@@ -678,7 +705,8 @@ IF (l_triffid .AND.                                                            &
                   ! prognostics (IN)
                   wood_prod_fast_gb, wood_prod_med_gb,                         &
                   wood_prod_slow_gb, frac_agr_prev_gb,                         &
-                  frac_past_prev_gb, frac_biocrop_prev_gb,  n_inorg_gb,        &
+                  frac_past_prev_gb, frac_biocrop_prev_gb,                     &
+                  frac_tree_only, frac_tree_only_prev_gb, n_inorg_gb,          &
                   n_inorg_soilt_lyrs, n_inorg_avail_pft, ns_pool_gb,           &
                   triffid_co2_gb, t_soil_soilt_acc,years_since_harvest,        &
                   !trif_vars_mod (IN)

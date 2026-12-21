@@ -25,7 +25,8 @@ SUBROUTINE lotka_noeq_subset (land_pts, trif_pts, nsub, crop_lotka,            &
                               trif_index, r_gamma,                             &
                               c_veg, frac_agric, frac_agr_prev, ht, pc_s,      &
                               frac, dfrac, frac_na, dfrac_na, frac_nofire,     &
-                              dfrac_nofire, g_burn_pft, frac_tree_only)
+                              dfrac_nofire, g_burn_pft, frac_tree_only,        &
+                              frac_tree_only_prev)
 
 USE jules_surface_types_mod, ONLY:                                             &
   ! imported scalars
@@ -102,6 +103,10 @@ REAL(KIND=real_jlslsm), INTENT(IN) :: g_burn_pft(land_pts,npft)
 REAL(KIND=real_jlslsm), INTENT(IN) :: frac_tree_only(land_pts)
     ! Gridbox fraction reserved for tree PFTs (only used when l_tree_only=T
     ! and crop_lotka=0).
+REAL(KIND=real_jlslsm), INTENT(IN) :: frac_tree_only_prev(land_pts)
+    ! Tree-only fraction at the previous TRIFFID call. Used, like
+    ! frac_agr_prev, for the no-land-use-change pass (frac_na) so that
+    ! changes in the tree-only area are treated as land-use change.
 
 !-----------------------------------------------------------------------------
 ! Local integer variables.
@@ -304,7 +309,7 @@ DO n = 1,nsub
   END DO
 END DO
 
-IF ( l_tree_subset ) CALL tree_only_space(frac, frac_agric)
+IF ( l_tree_subset ) CALL tree_only_space(frac, frac_agric, frac_tree_only)
 
 !-----------------------------------------------------------------------------
 ! We are removing the implicit timestepping approach to equilibrium.
@@ -411,7 +416,8 @@ DO n = 1,nsub
   END DO
 END DO
 
-IF ( l_tree_subset ) CALL tree_only_space(frac_na, frac_agr_prev)
+IF ( l_tree_subset ) CALL tree_only_space(frac_na, frac_agr_prev,              &
+                                          frac_tree_only_prev)
 
 !SECOND CALL TO COMPETE TO ACCOUNT FOR CHANGES FROM LU
 !-----------------------------------------------------------------------------
@@ -546,7 +552,8 @@ DO n = 1,nsub
   END DO
 END DO
 
-IF ( l_tree_subset ) CALL tree_only_space(frac_nofire, frac_agric)
+IF ( l_tree_subset ) CALL tree_only_space(frac_nofire, frac_agric,             &
+                                          frac_tree_only)
 
 !-----------------------------------------------------------------------------
 ! We are removing the implicit timestepping approach to equilibrium.
@@ -634,12 +641,14 @@ CONTAINS
 ! The tree-only area is limited to the natural area available in the gridbox.
 ! Also sets ft_unocc, the tree-only area not yet covered by trees.
 !-----------------------------------------------------------------------------
-SUBROUTINE tree_only_space(fr, reserved)
+SUBROUTINE tree_only_space(fr, reserved, ft)
 
 REAL(KIND=real_jlslsm), INTENT(IN) :: fr(land_pts,ntype)
     ! Fractions used to calculate the space in this pass.
 REAL(KIND=real_jlslsm), INTENT(IN) :: reserved(land_pts)
     ! Area reserved for agriculture in this pass.
+REAL(KIND=real_jlslsm), INTENT(IN) :: ft(land_pts)
+    ! Tree-only fraction for this pass.
 
 REAL(KIND=real_jlslsm) :: ft_eff, tree_tot, share
 INTEGER :: tt, ll, nn, mm
@@ -648,7 +657,7 @@ DO tt = 1,trif_pts
   ll = trif_index(tt)
 
   ft_eff = MAX( 0.0,                                                           &
-                MIN( frac_tree_only(ll), 1.0 - nosoil(ll) - reserved(ll) ) )
+                MIN( ft(ll), 1.0 - nosoil(ll) - reserved(ll) ) )
 
   tree_tot = 0.0
   DO mm = 1,nsub

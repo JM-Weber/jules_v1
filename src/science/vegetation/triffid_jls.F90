@@ -47,7 +47,8 @@ SUBROUTINE triffid (land_pts, trif_pts, trif_index, forw, r_gamma,             &
                     ! prognostics (IN)
                     wood_prod_fast_gb, wood_prod_med_gb,                       &
                     wood_prod_slow_gb, frac_agr_prev_gb,                       &
-                    frac_past_prev_gb, frac_biocrop_prev_gb, n_inorg_gb,       &
+                    frac_past_prev_gb, frac_biocrop_prev_gb,                   &
+                    frac_tree_only, frac_tree_only_prev_gb, n_inorg_gb,        &
                     n_inorg_soilt_lyrs, n_inorg_avail_pft, ns_pool_gb,         &
                     triffid_co2_gb, t_soil_soilt_acc, years_since_harvest,     &
                     !trif_vars_mod (IN)
@@ -142,8 +143,7 @@ USE jules_vegetation_mod, ONLY: l_veg_compete, l_ht_compete,                   &
                                 l_trait_phys, l_trif_eq, l_landuse,            &
                                 can_rad_mod, l_nitrogen,                       &
                                 l_trif_crop, frac_min, triffid_period,         &
-                                l_trif_biocrop, l_tree_only,                   &
-                                frac_tree_only_const
+                                l_trif_biocrop
 
 USE parkind1, ONLY: jprb, jpim
 
@@ -249,6 +249,10 @@ REAL(KIND=real_jlslsm), INTENT(IN OUT) :: wood_prod_slow_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_agr_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_past_prev_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(OUT) :: frac_biocrop_prev_gb(land_pts)
+REAL(KIND=real_jlslsm), INTENT(IN) :: frac_tree_only(land_pts)
+    ! Fraction reserved for tree PFTs (zero unless l_tree_only).
+REAL(KIND=real_jlslsm), INTENT(IN OUT) :: frac_tree_only_prev_gb(land_pts)
+    ! Tree-only fraction at the previous TRIFFID call.
 REAL(KIND=real_jlslsm), INTENT(OUT) :: n_inorg_gb(land_pts)
 REAL(KIND=real_jlslsm), INTENT(IN OUT) ::                                      &
           n_inorg_soilt_lyrs(land_pts,nsoilt,dim_cslayer)
@@ -493,8 +497,6 @@ REAL(KIND=real_jlslsm) ::                                                      &
     ! Matrix to mask out frozen layers (inaccessible to plants).
   ftemp(land_pts,dim_cslayer),                                                 &
     ! Temperature dependence of decay
-  frac_tree_only(land_pts),                                                    &
-    ! Gridbox fraction reserved for tree PFTs (if l_tree_only=T).
   subset_space(land_pts),                                                      &
     ! Used if l_trif_crop=.T.
     ! For the natural vegetation type this is the area where vegetation is
@@ -564,7 +566,17 @@ IF ( .NOT. l_landuse) THEN
   frac_agr_prev_gb(:)  = frac_agric(:)
   frac_past_prev_gb(:) = frac_past(:)
   frac_biocrop_prev_gb(:) = frac_biocrop(:)
+  frac_tree_only_prev_gb(:) = frac_tree_only(:)
 END IF
+
+! Previous tree-only fraction not yet set (first call, or not available from
+! the start dump): take it equal to the current value, so no spurious
+! land-use change is diagnosed.
+DO l = 1,land_pts
+  IF ( frac_tree_only_prev_gb(l) < 0.0 ) THEN
+    frac_tree_only_prev_gb(l) = frac_tree_only(l)
+  END IF
+END DO
 
 n_veg_pft(:,:)    = 0.0
 dnveg_pft(:,:)    = 0.0
@@ -908,13 +920,6 @@ IF ( l_veg_compete ) THEN
     dfrac(:,:)        = 0.0
     dfrac_na(:,:)     = 0.0
     dfrac_nofire(:,:) = 0.0
-    ! Tree-only fraction. Uniform value from the namelist for now; to be
-    ! replaced by a field (e.g. from an ancillary) in a later version.
-    IF ( l_tree_only ) THEN
-      frac_tree_only(:) = frac_tree_only_const
-    ELSE
-      frac_tree_only(:) = 0.0
-    END IF
     ! Loop over vegetation types: natural, crop, pasture, biocrop
     DO k = 1,veg_types
       crop_lotka = k - 1
@@ -952,7 +957,7 @@ IF ( l_veg_compete ) THEN
                                 c_veg, subset_space, subset_space_prev,        &
                                 ht, pc_s_pft, frac, dfrac, frac_na, dfrac_na,  &
                                 frac_nofire, dfrac_nofire, g_burn_pft,         &
-                                frac_tree_only)
+                                frac_tree_only, frac_tree_only_prev_gb)
 
       END IF
     END DO  !  veg types
@@ -1449,6 +1454,7 @@ DO l = 1,land_pts
   frac_agr_prev_gb(l)  = frac_agric(l)
   frac_past_prev_gb(l) = frac_past(l)
   frac_biocrop_prev_gb(l) = frac_biocrop(l)
+  frac_tree_only_prev_gb(l) = frac_tree_only(l)
 END DO
 
 !-----------------------------------------------------------------------------

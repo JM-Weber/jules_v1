@@ -1386,6 +1386,14 @@ CASE ( 'frac_biocrop' )
   cube_land = cube_from_array(trif_vars%frac_biocrop_gb)
   cube = map_from_land(cube_land)
 
+CASE ( 'frac_tree_only' )
+  cube_land = cube_from_array(trif_vars%frac_tree_only_gb)
+  cube = map_from_land(cube_land)
+
+CASE ( 'frac_tree_only_prev' )
+  cube_land = cube_from_array(progs%frac_tree_only_prev_gb)
+  cube = map_from_land(cube_land)
+
 CASE ( 'harvest_doy' )
   workspace_pft(:,:) = REAL(trif_vars%harvest_doy(:,:))
   cube_land = cube_from_array(workspace_pft)

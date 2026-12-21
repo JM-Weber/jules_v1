@@ -128,7 +128,7 @@ END IF
 SELECT CASE ( identifier )
 
 CASE ( 'gs', 't_growth_gb', 'cv', 'frac_agr_prev', 'frac_past_prev',           &
-       'frac_biocrop_prev',                                                    &
+       'frac_biocrop_prev', 'frac_tree_only_prev',                             &
        'wood_prod_fast', 'wood_prod_med',  'wood_prod_slow',                   &
        'temp_max_00h_r', 'temp_ave_00h_r', 'prec_tot_00h_r',                   &
        'prec_tot_12h_r', 'rhum_min_00h_r', 'dewp_ave_00h_r',                   &

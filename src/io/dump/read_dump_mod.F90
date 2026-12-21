@@ -185,7 +185,7 @@ DO i = 1,nvars
       !----------------------------------------------------------------------
     CASE ( 'gs', 't_growth_gb', 'sthzw', 'zw', 'cv',                           &
            'frac_agr_prev', 'frac_past_prev',                                  &
-           'frac_biocrop_prev',                                                &
+           'frac_biocrop_prev', 'frac_tree_only_prev',                         &
            'wood_prod_fast', 'wood_prod_med', 'wood_prod_slow',                &
            'temp_max_00h_r', 'temp_ave_00h_r', 'prec_tot_00h_r',               &
            'prec_tot_12h_r', 'rhum_min_00h_r', 'dewp_ave_00h_r',               &
@@ -475,6 +475,9 @@ DO i = 1,nvars
 
   CASE ( 'frac_biocrop_prev' )
     CALL scatter_land_field(global_data_1d, progs%frac_biocrop_prev_gb)
+
+  CASE ( 'frac_tree_only_prev' )
+    CALL scatter_land_field(global_data_1d, progs%frac_tree_only_prev_gb)
 
   CASE ( 'wood_prod_fast' )
     CALL scatter_land_field(global_data_1d, progs%wood_prod_fast_gb)

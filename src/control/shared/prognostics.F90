@@ -78,6 +78,9 @@ TYPE :: progs_data_type
     ! Pasture fraction from previous TRIFFID call
   REAL(KIND=real_jlslsm), ALLOCATABLE :: frac_biocrop_prev_gb(:)
     ! Biocrop fraction from previous TRIFFID call
+  REAL(KIND=real_jlslsm), ALLOCATABLE :: frac_tree_only_prev_gb(:)
+    ! Tree-only fraction from previous TRIFFID call. Negative means not
+    ! yet set (it is then taken equal to the current value).
   REAL(KIND=real_jlslsm), ALLOCATABLE :: n_inorg_soilt_lyrs(:,:,:)
     ! Gridbox Inorganic N pool on soil levels (kg N/m2)
   REAL(KIND=real_jlslsm), ALLOCATABLE :: n_inorg_gb(:)
@@ -215,6 +218,7 @@ TYPE :: progs_type
   REAL(KIND=real_jlslsm), POINTER :: frac_agr_prev_gb(:)
   REAL(KIND=real_jlslsm), POINTER :: frac_past_prev_gb(:)
   REAL(KIND=real_jlslsm), POINTER :: frac_biocrop_prev_gb(:)
+  REAL(KIND=real_jlslsm), POINTER :: frac_tree_only_prev_gb(:)
   REAL(KIND=real_jlslsm), POINTER :: n_inorg_soilt_lyrs(:,:,:)
   REAL(KIND=real_jlslsm), POINTER :: n_inorg_gb(:)
   REAL(KIND=real_jlslsm), POINTER :: n_inorg_avail_pft(:,:,:)
@@ -376,6 +380,7 @@ IF ( l_triffid .OR. l_phenol ) THEN
   ALLOCATE(progs_data%frac_agr_prev_gb(land_pts))
   ALLOCATE(progs_data%frac_past_prev_gb(land_pts))
   ALLOCATE(progs_data%frac_biocrop_prev_gb(land_pts))
+  ALLOCATE(progs_data%frac_tree_only_prev_gb(land_pts))
 
   progs_data%wood_prod_fast_gb(:) = 0.0
   progs_data%wood_prod_med_gb(:)  = 0.0
@@ -383,6 +388,7 @@ IF ( l_triffid .OR. l_phenol ) THEN
   progs_data%frac_agr_prev_gb(:)  = 0.0
   progs_data%frac_past_prev_gb(:) = 0.0
   progs_data%frac_biocrop_prev_gb(:) = 0.0
+  progs_data%frac_tree_only_prev_gb(:) = -1.0
 ELSE
   ALLOCATE(progs_data%wood_prod_fast_gb(1))
   ALLOCATE(progs_data%wood_prod_med_gb(1))
@@ -390,6 +396,7 @@ ELSE
   ALLOCATE(progs_data%frac_agr_prev_gb(1))
   ALLOCATE(progs_data%frac_past_prev_gb(1))
   ALLOCATE(progs_data%frac_biocrop_prev_gb(1))
+  ALLOCATE(progs_data%frac_tree_only_prev_gb(1))
 END IF
 
 ! If TRIFFID is switched on, the TRIFFID-derived CO2 flux variable,
@@ -555,6 +562,7 @@ IF ( ALLOCATED(progs_data%wood_prod_fast_gb) ) THEN
   DEALLOCATE(progs_data%frac_agr_prev_gb)
   DEALLOCATE(progs_data%frac_past_prev_gb)
   DEALLOCATE(progs_data%frac_biocrop_prev_gb)
+  DEALLOCATE(progs_data%frac_tree_only_prev_gb)
 END IF
 
 IF ( ALLOCATED(progs_data%triffid_co2_gb) ) THEN
@@ -660,6 +668,7 @@ progs%wood_prod_slow_gb => progs_data%wood_prod_slow_gb
 progs%frac_agr_prev_gb => progs_data%frac_agr_prev_gb
 progs%frac_past_prev_gb => progs_data%frac_past_prev_gb
 progs%frac_biocrop_prev_gb => progs_data%frac_biocrop_prev_gb
+progs%frac_tree_only_prev_gb => progs_data%frac_tree_only_prev_gb
 progs%triffid_co2_gb => progs_data%triffid_co2_gb
 progs%tsoil_deep_gb => progs_data%tsoil_deep_gb
 progs%lai_pft => progs_data%lai_pft
@@ -750,6 +759,7 @@ NULLIFY(progs%wood_prod_slow_gb)
 NULLIFY(progs%frac_agr_prev_gb)
 NULLIFY(progs%frac_past_prev_gb)
 NULLIFY(progs%frac_biocrop_prev_gb)
+NULLIFY(progs%frac_tree_only_prev_gb)
 NULLIFY(progs%triffid_co2_gb)
 NULLIFY(progs%tsoil_deep_gb)
 NULLIFY(progs%lai_pft)

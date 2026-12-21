@@ -1151,6 +1151,14 @@ CASE ( 'frac_biocrop' )
     trif_vars%frac_biocrop_gb(:) = const_val
   END IF
 
+CASE ( 'frac_tree_only' )
+  IF ( PRESENT(cube) ) THEN
+    cube_land = map_to_land(cube)
+    CALL cube_get_data(cube_land, trif_vars%frac_tree_only_gb)
+  ELSE
+    trif_vars%frac_tree_only_gb(:) = const_val
+  END IF
+
   !-----------------------------------------------------------------------------
   ! Irrigation fraction is on land points only
   !-----------------------------------------------------------------------------
@@ -1192,6 +1200,14 @@ CASE ( 'frac_biocrop_prev' )
     CALL cube_get_data(cube_land, progs%frac_biocrop_prev_gb)
   ELSE
     progs%frac_biocrop_prev_gb(:) = const_val
+  END IF
+
+CASE ( 'frac_tree_only_prev' )
+  IF ( PRESENT(cube) ) THEN
+    cube_land = map_to_land(cube)
+    CALL cube_get_data(cube_land, progs%frac_tree_only_prev_gb)
+  ELSE
+    progs%frac_tree_only_prev_gb(:) = const_val
   END IF
 
 CASE ( 'harvest_doy' )
